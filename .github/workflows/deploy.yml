@@ -1,0 +1,34 @@
+name: Pipeline CD - Despliegue de Extremo a Extremo
+
+on:
+  push:
+    branches: [ main ]
+
+jobs:
+  deploy-to-aws:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar Código del Repositorio
+        uses: actions/checkout@v4
+
+      - name: Validar Sintaxis de Infraestructura (Linter de Compose)
+        run: |
+          docker compose config
+
+      - name: Conectarse al Servidor de AWS y Desplegar via SSH
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: ${{ secrets.SERVER_USER }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 22
+          script: |
+            cd ~/api-gateway-fintech
+            if [ -d ".git" ]; then
+              git pull origin main
+            else
+              git clone https://github.com/${{ github.repository }}.git .
+            fi
+            chmod -R 755 .
+            docker compose up -d --force-recreate
